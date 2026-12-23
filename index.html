@@ -115,6 +115,8 @@
       display: flex;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
     }
 
     .dot {
@@ -132,7 +134,6 @@
     }
 
     .outfit-list {
-      /* # 衣装を増やすとき：ボタン数に合わせて自動折り返し（固定列にしたい場合は repeat(5, 1fr) 等に変更） */
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
       gap: 8px;
@@ -152,6 +153,79 @@
       font-size: 12px;
       color: var(--muted);
     }
+
+    /* デバッグ調整パネル */
+    .debug-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .debug-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .debug-title {
+      font-weight: 600;
+    }
+
+    .debug-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .debug-actions button {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 54px 1fr 64px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .slider-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .debug-code {
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #e8edf5;
+    }
+
+    .copy-status {
+      min-height: 16px;
+      font-size: 11px;
+      color: #8ee5a1;
+    }
   </style>
 </head>
 <body>
@@ -169,14 +243,44 @@
 
     <div class="outfit-list" id="outfitList"></div>
     <p class="hint">左右スワイプ・ドラッグ・矢印キーで衣装を切り替えられます</p>
+
+    <section class="debug-panel" id="debugPanel" aria-label="位置調整デバッグ欄">
+      <div class="debug-head">
+        <span class="debug-title" id="debugTarget">調整中: 衣装なし</span>
+        <div class="debug-actions">
+          <button type="button" id="resetPosBtn">リセット</button>
+          <button type="button" id="copyLineBtn">行をコピー</button>
+        </div>
+      </div>
+
+      <label class="slider-row">
+        <span>dx</span>
+        <input type="range" id="dxSlider" min="-400" max="400" step="1" value="0" />
+        <span class="slider-val" id="dxVal">0</span>
+      </label>
+
+      <label class="slider-row">
+        <span>dy</span>
+        <input type="range" id="dySlider" min="-400" max="400" step="1" value="0" />
+        <span class="slider-val" id="dyVal">0</span>
+      </label>
+
+      <label class="slider-row">
+        <span>scale</span>
+        <input type="range" id="scaleSlider" min="0.2" max="2.5" step="0.01" value="1" />
+        <span class="slider-val" id="scaleVal">1.00</span>
+      </label>
+
+      <pre class="debug-code" id="debugCode"></pre>
+      <div class="copy-status" id="copyStatus" role="status" aria-live="polite"></div>
+    </section>
   </main>
 
   <script>
-    // 同梱する画像ファイル（必要に応じて拡張子やパスを変更）
     const ASSETS = {
       base: "./assets/image0.png",
       outfits: [
-        { id: "none", label: "衣装なし", src: null, mode: "none" },
+        { id: "none", label: "衣装なし", src: null, mode: "none", dx: 0, dy: 0, scale: 1 },
         { id: "image1", label: "お花畑", src: "./assets/image1.png", mode: "none", dx: 0, dy: 0, scale: 1 },
         { id: "image2", label: "烏と踏切", src: "./assets/image2.png", mode: "none", dx: 0, dy: 0, scale: 1 },
         { id: "image3", label: "千歳烏山駅", src: "./assets/image3.png", mode: "none", dx: 0, dy: 0, scale: 1 },
@@ -188,9 +292,6 @@
         { id: "image9", label: "車掌", src: "./assets/image9.png", mode: "none", dx: 0, dy: 0, scale: 1 },
         { id: "image10", label: "歴史", src: "./assets/image10.png", mode: "none", dx: 0, dy: 0, scale: 1 },
         { id: "image11", label: "烏山病院", src: "./assets/image11.png", mode: "none", dx: 0, dy: 0, scale: 1 }
-        // # 衣装を追加するときはここに1行増やす（assets/ に画像も追加）
-        // # mode: "none" (透過PNG) / "white-key" (白背景透過) / "black-key" (黒背景透過)
-        // , { id: "image4", label: "image4", src: "./assets/image4.png", mode: "none" }
       ]
     };
 
@@ -201,12 +302,22 @@
     const dotsEl = document.getElementById("dots");
     const outfitListEl = document.getElementById("outfitList");
 
+    const debugTargetEl = document.getElementById("debugTarget");
+    const dxSlider = document.getElementById("dxSlider");
+    const dySlider = document.getElementById("dySlider");
+    const scaleSlider = document.getElementById("scaleSlider");
+    const dxVal = document.getElementById("dxVal");
+    const dyVal = document.getElementById("dyVal");
+    const scaleVal = document.getElementById("scaleVal");
+    const debugCodeEl = document.getElementById("debugCode");
+    const copyStatusEl = document.getElementById("copyStatus");
+    const resetPosBtn = document.getElementById("resetPosBtn");
+    const copyLineBtn = document.getElementById("copyLineBtn");
+
     let currentIndex = 0;
     let baseCanvas = null;
-    // # outfits の要素数に合わせて自動で配列が作られるため、ここは変更不要
     const outfitCanvases = new Array(ASSETS.outfits.length).fill(null);
 
-    // 背景色を落とす簡易キーイング（元が透過PNGの場合はそのまま描画する）
     function loadKeyedImage(src, mode) {
       return new Promise((resolve) => {
         if (!src) return resolve(null);
@@ -253,34 +364,71 @@
       });
     }
 
-    function drawContain(targetCanvas, dx = 0) {
+    function drawContain(targetCanvas, dragOffsetPx = 0, offsetX = 0, offsetY = 0, scaleMul = 1) {
       if (!targetCanvas) return;
-      const scale = Math.min(
+      const baseScale = Math.min(
         canvas.width / targetCanvas.width,
         canvas.height / targetCanvas.height
       );
+      const scale = baseScale * scaleMul;
       const w = targetCanvas.width * scale;
       const h = targetCanvas.height * scale;
-      const x = (canvas.width - w) / 2 + dx;
-      const y = (canvas.height - h) / 2;
+      const x = (canvas.width - w) / 2 + offsetX + dragOffsetPx;
+      const y = (canvas.height - h) / 2 + offsetY;
       ctx.drawImage(targetCanvas, x, y, w, h);
+    }
+
+    function formatOutfitLine(item) {
+      const dx = item.dx ?? 0;
+      const dy = item.dy ?? 0;
+      const scale = Number((item.scale ?? 1).toFixed(2));
+      const srcExpr = item.src ? `"${item.src}"` : "null";
+      return `{ id: "${item.id}", label: "${item.label}", src: ${srcExpr}, mode: "${item.mode}", dx: ${dx}, dy: ${dy}, scale: ${scale} }`;
+    }
+
+    function syncDebugUI() {
+      const item = ASSETS.outfits[currentIndex];
+      const dx = item.dx ?? 0;
+      const dy = item.dy ?? 0;
+      const scale = Number((item.scale ?? 1).toFixed(2));
+
+      debugTargetEl.textContent = `調整中: ${item.label}`;
+      dxSlider.value = dx;
+      dySlider.value = dy;
+      scaleSlider.value = scale;
+
+      dxVal.textContent = String(dx);
+      dyVal.textContent = String(dy);
+      scaleVal.textContent = scale.toFixed(2);
+
+      const disabled = !item.src;
+      dxSlider.disabled = disabled;
+      dySlider.disabled = disabled;
+      scaleSlider.disabled = disabled;
+      resetPosBtn.disabled = disabled;
+
+      debugCodeEl.textContent = formatOutfitLine(item);
     }
 
     function render(dragOffsetPx = 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // ベース（えんちゃん立ち絵）は固定
       if (baseCanvas) {
-        drawContain(baseCanvas, 0);
-      }
-
-      // 現在の衣装（ドラッグ中は少し追従）
-      const activeOutfit = outfitCanvases[currentIndex];
-      if (activeOutfit) {
-        drawContain(activeOutfit, dragOffsetPx);
+        drawContain(baseCanvas, 0, 0, 0, 1);
       }
 
       const item = ASSETS.outfits[currentIndex];
+      const activeOutfit = outfitCanvases[currentIndex];
+      if (activeOutfit) {
+        drawContain(
+          activeOutfit,
+          dragOffsetPx,
+          item.dx ?? 0,
+          item.dy ?? 0,
+          item.scale ?? 1
+        );
+      }
+
       badge.textContent = item.label;
 
       document.querySelectorAll(".dot").forEach((el, i) => {
@@ -289,11 +437,14 @@
       document.querySelectorAll("#outfitList button").forEach((el, i) => {
         el.classList.toggle("active", i === currentIndex);
       });
+
+      syncDebugUI();
     }
 
     function setOutfit(index) {
       const len = ASSETS.outfits.length;
       currentIndex = (index + len) % len;
+      copyStatusEl.textContent = "";
       render(0);
     }
 
@@ -314,7 +465,39 @@
       });
     }
 
-    // スワイプ / ドラッグ切り替え
+    function bindDebugEvents() {
+      const onSliderChange = () => {
+        const item = ASSETS.outfits[currentIndex];
+        item.dx = Number(dxSlider.value);
+        item.dy = Number(dySlider.value);
+        item.scale = Number(Number(scaleSlider.value).toFixed(2));
+        render(0);
+      };
+
+      dxSlider.addEventListener("input", onSliderChange);
+      dySlider.addEventListener("input", onSliderChange);
+      scaleSlider.addEventListener("input", onSliderChange);
+
+      resetPosBtn.addEventListener("click", () => {
+        const item = ASSETS.outfits[currentIndex];
+        item.dx = 0;
+        item.dy = 0;
+        item.scale = 1;
+        copyStatusEl.textContent = "リセットしました";
+        render(0);
+      });
+
+      copyLineBtn.addEventListener("click", async () => {
+        const line = formatOutfitLine(ASSETS.outfits[currentIndex]);
+        try {
+          await navigator.clipboard.writeText(line);
+          copyStatusEl.textContent = "コピーしました。ASSETS.outfits に貼り付けてください。";
+        } catch {
+          copyStatusEl.textContent = "自動コピーできませんでした。下のコードを手動で選択してください。";
+        }
+      });
+    }
+
     let pointerStartX = null;
     let deltaX = 0;
 
@@ -350,12 +533,14 @@
     document.getElementById("nextBtn").addEventListener("click", () => setOutfit(currentIndex + 1));
 
     window.addEventListener("keydown", (e) => {
+      if (e.target && e.target.tagName === "INPUT") return;
       if (e.key === "ArrowLeft") setOutfit(currentIndex - 1);
       if (e.key === "ArrowRight") setOutfit(currentIndex + 1);
     });
 
     async function init() {
       buildUI();
+      bindDebugEvents();
       baseCanvas = await loadKeyedImage(ASSETS.base, "none");
       await Promise.all(
         ASSETS.outfits.map(async (item, i) => {
