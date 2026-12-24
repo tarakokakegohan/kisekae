@@ -383,8 +383,14 @@
     document.getElementById("nextBtn").addEventListener("click", () => setOutfit(currentIndex + 1));
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft") setOutfit(currentIndex - 1);
-      if (e.key === "ArrowRight") setOutfit(currentIndex + 1);
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setOutfit(currentIndex - 1);
+      }
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        setOutfit(currentIndex + 1);
+      }
     });
 
     async function init() {
