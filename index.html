@@ -155,79 +155,6 @@
       font-size: 12px;
       color: var(--muted);
     }
-
-    /* デバッグ調整パネル */
-    .debug-panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      font-size: 12px;
-    }
-
-    .debug-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .debug-title {
-      font-weight: 600;
-    }
-
-    .debug-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .debug-actions button {
-      padding: 6px 10px;
-      font-size: 12px;
-      border-radius: 8px;
-    }
-
-    .slider-row {
-      display: grid;
-      grid-template-columns: 54px 1fr 64px;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .slider-row input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .slider-val {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      color: var(--muted);
-    }
-
-    .debug-code {
-      margin: 0;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--border);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
-      line-height: 1.45;
-      white-space: pre-wrap;
-      word-break: break-all;
-      color: #e8edf5;
-    }
-
-    .copy-status {
-      min-height: 16px;
-      font-size: 11px;
-      color: #8ee5a1;
-    }
   </style>
 </head>
 <body>
@@ -245,37 +172,6 @@
 
     <div class="outfit-list" id="outfitList"></div>
     <p class="hint">左右スワイプ・ドラッグ・矢印キーで衣装を切り替えられます</p>
-
-    <section class="debug-panel" id="debugPanel" aria-label="位置調整デバッグ欄">
-      <div class="debug-head">
-        <span class="debug-title" id="debugTarget">調整中: 衣装なし</span>
-        <div class="debug-actions">
-          <button type="button" id="resetPosBtn">リセット</button>
-          <button type="button" id="copyLineBtn">行をコピー</button>
-        </div>
-      </div>
-
-      <label class="slider-row">
-        <span>dx</span>
-        <input type="range" id="dxSlider" min="-400" max="400" step="1" value="0" />
-        <span class="slider-val" id="dxVal">0</span>
-      </label>
-
-      <label class="slider-row">
-        <span>dy</span>
-        <input type="range" id="dySlider" min="-400" max="400" step="1" value="0" />
-        <span class="slider-val" id="dyVal">0</span>
-      </label>
-
-      <label class="slider-row">
-        <span>scale</span>
-        <input type="range" id="scaleSlider" min="0.2" max="2.5" step="0.01" value="1" />
-        <span class="slider-val" id="scaleVal">1.00</span>
-      </label>
-
-      <pre class="debug-code" id="debugCode"></pre>
-      <div class="copy-status" id="copyStatus" role="status" aria-live="polite"></div>
-    </section>
   </main>
 
   <script>
@@ -303,18 +199,6 @@
     const badge = document.getElementById("badge");
     const dotsEl = document.getElementById("dots");
     const outfitListEl = document.getElementById("outfitList");
-
-    const debugTargetEl = document.getElementById("debugTarget");
-    const dxSlider = document.getElementById("dxSlider");
-    const dySlider = document.getElementById("dySlider");
-    const scaleSlider = document.getElementById("scaleSlider");
-    const dxVal = document.getElementById("dxVal");
-    const dyVal = document.getElementById("dyVal");
-    const scaleVal = document.getElementById("scaleVal");
-    const debugCodeEl = document.getElementById("debugCode");
-    const copyStatusEl = document.getElementById("copyStatus");
-    const resetPosBtn = document.getElementById("resetPosBtn");
-    const copyLineBtn = document.getElementById("copyLineBtn");
 
     let currentIndex = 0;
     let baseCanvas = null;
@@ -380,38 +264,6 @@
       ctx.drawImage(targetCanvas, x, y, w, h);
     }
 
-    function formatOutfitLine(item) {
-      const dx = item.dx ?? 0;
-      const dy = item.dy ?? 0;
-      const scale = Number((item.scale ?? 1).toFixed(2));
-      const srcExpr = item.src ? `"${item.src}"` : "null";
-      return `{ id: "${item.id}", label: "${item.label}", src: ${srcExpr}, mode: "${item.mode}", dx: ${dx}, dy: ${dy}, scale: ${scale} }`;
-    }
-
-    function syncDebugUI() {
-      const item = ASSETS.outfits[currentIndex];
-      const dx = item.dx ?? 0;
-      const dy = item.dy ?? 0;
-      const scale = Number((item.scale ?? 1).toFixed(2));
-
-      debugTargetEl.textContent = `調整中: ${item.label}`;
-      dxSlider.value = dx;
-      dySlider.value = dy;
-      scaleSlider.value = scale;
-
-      dxVal.textContent = String(dx);
-      dyVal.textContent = String(dy);
-      scaleVal.textContent = scale.toFixed(2);
-
-      const disabled = !item.src;
-      dxSlider.disabled = disabled;
-      dySlider.disabled = disabled;
-      scaleSlider.disabled = disabled;
-      resetPosBtn.disabled = disabled;
-
-      debugCodeEl.textContent = formatOutfitLine(item);
-    }
-
     function render(dragOffsetPx = 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -439,14 +291,11 @@
       document.querySelectorAll("#outfitList button").forEach((el, i) => {
         el.classList.toggle("active", i === currentIndex);
       });
-
-      syncDebugUI();
     }
 
     function setOutfit(index) {
       const len = ASSETS.outfits.length;
       currentIndex = (index + len) % len;
-      copyStatusEl.textContent = "";
       render(0);
     }
 
@@ -464,39 +313,6 @@
         btn.textContent = item.label;
         btn.addEventListener("click", () => setOutfit(i));
         outfitListEl.appendChild(btn);
-      });
-    }
-
-    function bindDebugEvents() {
-      const onSliderChange = () => {
-        const item = ASSETS.outfits[currentIndex];
-        item.dx = Number(dxSlider.value);
-        item.dy = Number(dySlider.value);
-        item.scale = Number(Number(scaleSlider.value).toFixed(2));
-        render(0);
-      };
-
-      dxSlider.addEventListener("input", onSliderChange);
-      dySlider.addEventListener("input", onSliderChange);
-      scaleSlider.addEventListener("input", onSliderChange);
-
-      resetPosBtn.addEventListener("click", () => {
-        const item = ASSETS.outfits[currentIndex];
-        item.dx = 0;
-        item.dy = 0;
-        item.scale = 1;
-        copyStatusEl.textContent = "リセットしました";
-        render(0);
-      });
-
-      copyLineBtn.addEventListener("click", async () => {
-        const line = formatOutfitLine(ASSETS.outfits[currentIndex]);
-        try {
-          await navigator.clipboard.writeText(line);
-          copyStatusEl.textContent = "コピーしました。ASSETS.outfits に貼り付けてください。";
-        } catch {
-          copyStatusEl.textContent = "自動コピーできませんでした。下のコードを手動で選択してください。";
-        }
       });
     }
 
@@ -535,14 +351,12 @@
     document.getElementById("nextBtn").addEventListener("click", () => setOutfit(currentIndex + 1));
 
     window.addEventListener("keydown", (e) => {
-      if (e.target && e.target.tagName === "INPUT") return;
       if (e.key === "ArrowLeft") setOutfit(currentIndex - 1);
       if (e.key === "ArrowRight") setOutfit(currentIndex + 1);
     });
 
     async function init() {
       buildUI();
-      bindDebugEvents();
       baseCanvas = await loadKeyedImage(ASSETS.base, "none");
       await Promise.all(
         ASSETS.outfits.map(async (item, i) => {
